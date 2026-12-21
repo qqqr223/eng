@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мой английский</title>
-<meta name="claude:search" content="Приложение для изучения английского на уровне A2–B1 для русскоговорящих. Встроенный англо-русский словарь с транскрипцией, озвучкой и примерами, поиск с русского, 26 тем со словами и готовыми фразами, звуки и правила чтения, упражнения на слух, перевод, диктант и произношение, свой список слов с повторением по расписанию. Похоже на словарь с карточками и разговорник; работает и как отдельное приложение без интернета.">
+<meta name="claude:search" content="Приложение для изучения английского на уровне A2–B1 для русскоговорящих. Встроенный англо-русский словарь с озвучкой, 26 тем со словами и фразами, разделы и игры: числа и время на слух, исправь ошибку, словообразование, синонимы, make/do/take, ложные друзья, идиомы, small talk, диалоги-ситуации, тексты с подсветкой слов, ударение, интонация, слабые формы, тест уровня. Есть серия дней, цель на день, статистика, значки и тренировка ошибок. Похоже на Duolingo-подобный тренажёр с карточками.">
 <link rel="stylesheet" href="fonts.css">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -17,6 +17,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#141215);--ink:light-dark(#1b1a1e,#f3f0f2);--soft:light-dark(#f4f1ee,#221f23);--line:light-dark(#e6e1dc,#38323a);--mut:light-dark(#615c62,#b3acb2);--red:#d7263d;--red2:light-dark(#b01c31,#ff6375);--sun:#ffd23f;--ok:light-dark(#1d7a46,#4fd18b);--bad:light-dark(#c0322f,#ff7b72)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
@@ -221,6 +222,7 @@ form.search button{flex:none;min-width:88px;border-radius:18px;background:var(--
 .pscore{font-weight:800;opacity:.9;margin-top:8px}
 </style>
 <section id="v-pron" hidden>
+ <button class="lnk back" id="pronBack">← Разделы</button>
  <div class="chips" id="psub"></div>
  <div id="pron-pairs">
   <div class="pair">
@@ -297,6 +299,7 @@ select{font:inherit;font-weight:800;min-height:46px;border-radius:12px;border:2p
 .bk textarea{width:100%;font:inherit;font-size:16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;margin-top:10px}
 </style>
 <section id="v-my" hidden>
+ <div id="prof"></div>
  <div class="mhead">
   <div><b id="mTotal">0</b><span>слов в списке</span></div>
   <div class="due"><b id="mDue">0</b><span>пора повторить</span></div>
@@ -313,16 +316,107 @@ select{font:inherit;font-weight:800;min-height:46px;border-radius:12px;border:2p
   <div class="row"><button class="ghost" id="bkLoad">Добавить из вставленного</button></div>
  </details>
 </section>
+
+<style>
+.back{margin:0 0 10px;font-size:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.scard{text-align:left;background:var(--soft);border-radius:18px;padding:14px;min-height:92px;display:flex;flex-direction:column;gap:4px;border:2px solid transparent}
+.scard b{font-size:17px;font-weight:900;line-height:1.2}
+.scard span{font-size:14px;color:var(--mut);line-height:1.3}
+.scard:active{border-color:var(--red2)}
+#v-hub h2:first-child{margin-top:4px}
+.lnk{color:var(--red2);font-weight:800;min-height:36px;padding:0;text-align:left}
+.qq .w{margin:4px 0}
+.opts.big4 button{font-size:20px}
+.opts.small button{font-size:15.5px;font-weight:800}
+.opts.ipa-o button{font-family:'Noto Sans',system-ui,sans-serif;font-weight:400;font-size:20px}
+.q .sent{font-size:21px;font-weight:800;line-height:1.35}
+.toks{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 6px}
+.toks button{min-height:48px;padding:0 12px;border-radius:12px;background:var(--bg);border:2px solid var(--line);font-size:19px;font-weight:800}
+.toks button.bad2{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+.toks button.miss{border-color:var(--mut)}
+.fix{font-size:18px;color:var(--ok)}
+.fam h3{font-size:19px;color:var(--ink)}
+.frow{display:grid;grid-template-columns:44px auto auto minmax(0,1fr);gap:8px;align-items:center;padding:4px 0}
+.frow b{font-size:17px}.frow .pos{font-size:13px}
+.table{border-radius:16px;overflow:hidden;background:var(--soft)}
+.tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);align-items:center}
+.tr.th{font-weight:900;color:var(--mut);font-size:14px}
+.tr small{display:block;color:var(--mut);font-size:13px}
+.tr .lnk{font-size:16.5px;color:var(--ink)}
+.ffh{display:flex;gap:10px;align-items:center}
+.ffh b{font-size:21px;font-weight:900}
+.yes{margin:8px 0 2px;font-weight:800;color:var(--ok);font-size:17px}
+.no{margin:0 0 6px;color:var(--bad);font-weight:700}
+.lit{color:var(--mut);font-size:14px;margin:0 0 6px}
+.idi{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start}
+.pic{font-size:38px;line-height:1;text-align:center}
+.pic.big{font-size:56px;margin-bottom:8px}
+.chat{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.chat li{display:flex;gap:10px;align-items:flex-start;border-radius:18px;padding:10px 12px;max-width:92%}
+.chat li.q{background:var(--soft)}
+.chat li.a{background:var(--red);color:#fff;margin-left:auto}
+.chat li.a .play{background:#fff;color:var(--red)}
+.chat b{display:block;font-weight:800;font-size:16.5px}.chat span{display:block;opacity:.8;font-size:14.5px}
+.bubble{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:20px;padding:12px}
+.bubble b{display:block;font-size:19px;font-weight:800;line-height:1.3}
+.bubble span{display:block;color:var(--mut);margin-top:4px}
+.dopts{display:grid;gap:8px}
+.dopts button{text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:16px;padding:10px 14px;min-height:56px}
+.dopts b{display:block;font-size:17px;font-weight:800}.dopts span{display:block;color:var(--mut);font-size:14px}
+.dopts button.good{border-color:var(--ok)}.dopts button.bad{border-color:var(--bad);opacity:.65}
+.reader{margin-top:14px}
+.sn{display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 8px;border-radius:14px;font-size:19px;line-height:1.55}
+.sn.cur{background:var(--soft)}
+.sn .en{display:block;font-style:normal;font-weight:600}.sn .ru{display:block;font-size:15px;font-weight:500;color:var(--mut);margin:4px 0 0;line-height:1.4}
+.ghost[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sn > .tx{flex:1;display:block}
+.wd{border-radius:6px;padding:0 1px;cursor:pointer}
+.wd.on{background:var(--sun);color:#1b1a1e}
+.sheet{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:8;display:flex;justify-content:center;padding:0 10px}
+.shin{width:100%;max-width:620px;background:var(--bg);border:2px solid var(--line);border-radius:20px;padding:12px 14px;box-shadow:0 -4px 24px rgba(0,0,0,.18)}
+.shh{display:flex;gap:10px;align-items:flex-start}.shh>div{flex:1}
+.sw{font-size:22px;font-weight:900}.shh p{margin:2px 0 0;font-weight:700}
+.syl{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center;margin:6px 0 4px}
+.syl i{color:var(--mut);font-style:normal;font-size:22px}
+.syl button{min-height:64px;min-width:56px;padding:0 12px;border-radius:14px;background:var(--bg);border:2px solid var(--line);font-size:26px;font-weight:900}
+.syl button.good{border-color:var(--ok);color:var(--ok)}.syl button.bad{border-color:var(--bad);color:var(--bad)}
+.streak{display:flex;gap:14px;align-items:center;background:var(--red);color:#fff;border-radius:22px;padding:16px 18px}
+.fire{font-size:44px;line-height:1}
+.streak b{display:block;font-size:24px;font-weight:900;line-height:1.1}.streak span{display:block;opacity:.92;font-weight:700;margin-top:4px}
+.goalbar{display:block;height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:10px 0}
+.goalbar i{display:block;height:100%;background:var(--ok);border-radius:6px}
+.lbl2{display:block;font-weight:800;margin:12px 2px 6px}
+.chart{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;height:150px;align-items:end;background:var(--soft);border-radius:16px;padding:10px 8px 6px}
+.chart .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px}
+.chart .col i{display:block;width:100%;min-height:2px;border-radius:4px 4px 0 0;background:var(--mut);opacity:.55}
+.chart .col.met i{background:var(--ok);opacity:1}
+.chart .v{font-size:11px;font-weight:800;color:var(--mut)}.chart .d{font-size:11px;color:var(--mut)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.badge{background:var(--soft);border-radius:16px;padding:10px 12px;opacity:.55}
+.badge.on{opacity:1;background:light-dark(#fff4cc,#3a3214)}
+.badge b{display:block;font-weight:900}.badge span{font-size:13.5px;color:var(--mut)}
+input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
+.lvrow{display:grid;grid-template-columns:36px minmax(0,1fr) 44px;gap:10px;align-items:center}
+.lvrow .goalbar{margin:6px 0}
+</style>
+<section id="v-hub" hidden><div id="hub"></div></section>
+<section id="v-sec" hidden>
+ <button class="lnk back" id="secBack">← Разделы</button>
+ <h2 id="secTitle" style="margin-top:0"></h2>
+ <div id="secBody"></div>
+</section>
 </main>
 
 <nav id="nav">
  <button data-v="dict" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Словарь</button>
  <button data-v="topics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="3" width="13" height="17" rx="2"/><path d="M8 3v17M20 6v15H8"/></svg>Темы</button>
- <button data-v="pron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>Звуки</button>
+ <button data-v="hub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Разделы</button>
  <button data-v="prac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/></svg>Практика</button>
- <button data-v="my"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Мои слова</button>
+ <button data-v="my"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Я</button>
 </nav>
 </div>
+<script src="content.js"></script>
 <div id="toast" hidden><span id="tMsg"></span><button id="tAct" hidden></button></div>
 
 <script>
@@ -415,7 +509,7 @@ function warmTTS(){if(ttsWarm||!('speechSynthesis' in window))return;ttsWarm=tru
 function speakWeb(text,slow,attempt,skip){
  const my=++sayN;const u=new SpeechSynthesisUtterance(text);curU=u;
  const v=attempt<2?pickVoice(skip):null;if(v)u.voice=v;u.lang=v?v.lang:(S.acc==='uk'?'en-GB':'en-US');
- u.rate=slow?0.55:(text.length>20?0.92:0.88);u.volume=1;
+ u.rate=Math.max(0.3,Math.min(2,(slow?0.55:(text.length>20?0.92:0.88))*RATE));u.volume=1;
  let started=false;u.onstart=()=>{started=true};
  u.onerror=e=>{if(my!==sayN||started||(e&&/interrupted|canceled/.test(e.error)))return;retry()};
  const retry=()=>{if(my!==sayN)return;if(v){BADV.add(v.voiceURI);try{localStorage.setItem('eng-badv',JSON.stringify([...BADV]))}catch(e){}}if(attempt<2){const sk=new Set(skip||[]);if(v)sk.add(v.voiceURI);try{speechSynthesis.cancel()}catch(e){}setTimeout(()=>speakWeb(text,slow,attempt+1,sk),120)}
@@ -432,7 +526,7 @@ async function say(text,slow){
    speakWeb(text,slow,0);
    return}catch(e){}
  }
- if(ctts){try{await ctts.speak(text,{language:'en',rate:slow?0.7:1})}catch(e){if(e&&e.code==='rate_limited')toast('Подожди пару секунд и нажми ещё раз')}return}
+ if(ctts){try{await ctts.speak(text,{language:'en',rate:Math.max(0.7,Math.min(1.5,(slow?0.7:1)*RATE))})}catch(e){if(e&&e.code==='rate_limited')toast('Подожди пару секунд и нажми ещё раз')}return}
  toast('Озвучка здесь недоступна. Открой приложение в Safari.');
 }
 window.claude?.use?.('tts').then(t=>{ctts=t}).catch(()=>{});
@@ -463,6 +557,7 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let srOK=!!SR,rec=null,mr=null;
 const norm=s=>String(s).toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 function matches(word,alts){const t=norm(word),ok=[t,...(HOMO[key(word)]||[]).map(norm)];
+ const tw=t.split(' ');if(tw.length>=3)return alts.some(a=>{const set=new Set(norm(a).split(' '));return tw.filter(x=>set.has(x)).length/tw.length>=0.7});
  return alts.some(a=>{const n=norm(a);return ok.some(o=>n===o||(' '+n+' ').includes(' '+o+' '))})}
 function setSayLabels(){document.querySelectorAll('.sayl').forEach(l=>l.textContent=srOK?'Скажи':'Запиши себя')}
 function listen(word,box,btn,cb){
@@ -517,8 +612,8 @@ function toggleMy(src){const w=src.word||src.w,k=key(w);
  if(MY[k]){const old=MY[k];delete MY[k];saveLocal();delDoc(w);drawStats();toast('Убрано из списка','Вернуть',()=>persist(old))}
  else{persist(makeItem(src));toast('Добавлено в «Мои слова»')}
  paintAdd();paintEntryAdd();drawList();drawMy()}
-function drawStats(){const n=Object.keys(MY).length,d=dueList().length;
- $('stat').textContent=n?('Мои слова: '+n+(d?' · повторить: '+d:' · всё повторено')):'Уровень A2–B1';
+function drawStats(){const n=Object.keys(MY).length,d=dueList().length;let sk=0;try{sk=streak()}catch(e){}
+ $('stat').textContent=(sk?'🔥 '+sk+' · ':'')+(n?('Мои слова: '+n+(d?' · повторить: '+d:'')):'Уровень A2–B1');
  $('mTotal').textContent=n;$('mDue').textContent=d;$('mDone').textContent=Object.values(MY).filter(m=>(m.b||0)>=4).length;
  $('mReview').textContent=d?'Повторить слова ('+d+')':'Тренировать все мои слова'}
 const MSORT=[['due','Сначала повторить'],['new','Новые'],['abc','По алфавиту']];
@@ -732,14 +827,14 @@ $('mpNext').onclick=()=>{nextPair();say(MP.p[MP.side])};
 $('mpOpts').onclick=e=>{const b=e.target.closest('[data-mp]');if(!b||MP.done)return;MP.done=true;const good=+b.dataset.mp===MP.side;MP.n++;if(good)MP.ok++;
  $('mpOpts').querySelectorAll('[data-mp]').forEach(x=>{if(+x.dataset.mp===MP.side)x.classList.add('good');else if(x===b)x.classList.add('bad')});
  $('mpRes').textContent=good?'Верно! Хороший слух.':'Прозвучало «'+MP.p[MP.side]+'». Послушай оба слова ещё раз.';sfx(good);
- $('mpScore').textContent='Правильно: '+MP.ok+' из '+MP.n;if(!good)setTimeout(()=>say(MP.p[MP.side]),600)};
+ $('mpScore').textContent='Правильно: '+MP.ok+' из '+MP.n;track(/[θð]/.test(MP.p[1]+MP.p[3])?'th':'pairs',good);if(!good)setTimeout(()=>say(MP.p[MP.side]),600)};
 
 /* ---------- практика ---------- */
 const MODES=[['phr','Фразы'],['listen','На слух'],['mean','Перевод'],['trans','С русского'],['gap','Вставь слово'],['write','Диктант'],['speak','Скажи вслух']];
 let P={w:null,mode:'listen',opts:[],done:false,ok:0,n:0,streak:0};
-function drawSrc(){$('pSrc').innerHTML='<option value="all">Все слова из тем</option><option value="due">Мои слова: пора повторить</option><option value="my">Мои слова: все</option>'+THEMES.map(t=>`<option value="${t.id}">Тема: ${esc(t.ru)}</option>`).join('');$('pSrc').value=S.src}
+function drawSrc(){$('pSrc').innerHTML='<option value="all">Все слова из тем</option><option value="due">Мои слова: пора повторить</option><option value="my">Мои слова: все</option><option value="err">Мои ошибки</option>'+THEMES.map(t=>`<option value="${t.id}">Тема: ${esc(t.ru)}</option>`).join('');$('pSrc').value=S.src}
 function drawModes(){$('pmodes').innerHTML=MODES.map(([k,l])=>`<button class="chip" data-m="${k}" aria-pressed="${k===S.pm}">${l}</button>`).join('')}
-function pool(){if(S.src==='due')return dueList();if(S.src==='my')return Object.values(MY);if(S.src==='all')return ALL;return ALL.filter(w=>w.th===S.src)}
+function pool(){if(S.src==='err')return errList().map(e=>({w:e.w,ru:e.ru,ipa:e.ipa,ex:e.ex}));if(S.src==='due')return dueList();if(S.src==='my')return Object.values(MY);if(S.src==='all')return ALL;return ALL.filter(w=>w.th===S.src)}
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function gapOf(w){const ex=w.ex;if(!ex||!ex.en)return null;const stem=w.w.length>4&&/e$/.test(w.w)?w.w.slice(0,-1):w.w;const re=new RegExp('\\b'+reEsc(stem)+'[a-z]*','i');return re.test(ex.en)?ex.en.replace(re,'_____'):null}
@@ -752,7 +847,7 @@ function nextPhr(){const th=THEMES.find(t=>t.id===S.src);let p=th?(th.p||[]).map
 function nextQ(){
  if(S.pm==='phr')return nextPhr();
  const p=pool();
- if(!p.length){P.w=null;$('pBox').innerHTML=S.src==='due'?`<div class="empty">Все слова повторены! ${Object.keys(MY).length?'Следующие повторения появятся в своё время.':'Добавь слова в свой список в словаре или в темах.'}</div><button class="big" id="qAll">Тренировать все слова</button>`:'<div class="empty">Здесь пока нет слов. Добавь их кнопкой «+ В мои слова» в словаре или в темах.</div>';return}
+ if(!p.length){P.w=null;if(S.src==='err'){$('pBox').innerHTML='<div class="empty">Ошибок пока нет — отлично! Слова, в которых ты ошибёшься в упражнениях, появятся здесь.</div><button class="big" id="qAll">Тренировать все слова</button>';return}$('pBox').innerHTML=S.src==='due'?`<div class="empty">Все слова повторены! ${Object.keys(MY).length?'Следующие повторения появятся в своё время.':'Добавь слова в свой список в словаре или в темах.'}</div><button class="big" id="qAll">Тренировать все слова</button>`:'<div class="empty">Здесь пока нет слов. Добавь их кнопкой «+ В мои слова» в словаре или в темах.</div>';return}
  let w;do{w=p[Math.floor(Math.random()*p.length)]}while(p.length>1&&P.w&&key(w.w)===key(P.w.w));
  P.w=w;P.done=false;P.mode=S.pm;
  if(P.mode==='gap'&&!gapOf(w))P.mode='mean';
@@ -770,7 +865,7 @@ function drawQ(){const w=P.w,B=$('pBox'),o=(f,sz)=>`<div class="opts">${P.opts.m
  else if(P.mode==='speak')B.innerHTML=`<p class="lbl">Прочитай слово вслух</p><div class="w">${esc(w.w)}</div><div class="t">${esc(w.ru)}</div><div class="row"><button class="big" id="qMic">${MIC}<span class="sayl">${srOK?'Скажи':'Запиши себя'}</span></button><button class="ghost" id="qHint">Транскрипция</button></div><div class="heard" id="qHeard" hidden></div>${tail}`;
  else B.innerHTML=`<p class="lbl">Послушай и напиши слово</p><button class="big" id="qPlay">${PLAY}Ещё раз</button><div class="row"><button class="ghost" id="qSlow">Медленно</button></div><input id="pInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Твой ответ" placeholder="пиши здесь"><div class="res" id="qRes"></div><div class="row"><button class="big sun" id="qCheck">Проверить</button><button class="ghost" id="qNext">Дальше</button></div>`;
 }
-function score(good){const w=P.w;P.n++;if(good){P.ok++;P.streak++}else P.streak=0;
+function score(good){const w=P.w;track('word',good,w);P.n++;if(good){P.ok++;P.streak++}else P.streak=0;
  $('pScore').textContent='Правильно: '+P.ok+' из '+P.n;$('pStreak').textContent=P.streak>1?'Подряд: '+P.streak:'';sfx(good);srs(w.w,good);drawStats()}
 const full=w=>'<b>'+esc(w.w)+'</b> <span class="ipa">['+esc(S.acc==='us'&&w.ipaUS?w.ipaUS:w.ipa)+']</span> — '+esc(w.ru);
 $('pBox').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const w=P.w;
@@ -780,7 +875,7 @@ $('pBox').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)
   if(t.dataset.o!=null){if(P.done)return;P.done=true;const o=P.opts[+t.dataset.o],good=o.en===q.en;
    $('pBox').querySelectorAll('[data-o]').forEach(b=>{const x=P.opts[+b.dataset.o];if(x.en===q.en)b.classList.add('good');else if(b===t)b.classList.add('bad')});
    $('qText').hidden=false;const r=$('qRes');r.className='res '+(good?'good':'bad');r.innerHTML=(good?'Верно! ':'Правильно: ')+esc(q.ru);
-   P.n++;if(good){P.ok++;P.streak++}else P.streak=0;$('pScore').textContent='Правильно: '+P.ok+' из '+P.n;$('pStreak').textContent=P.streak>1?'Подряд: '+P.streak:'';sfx(good);say(q.en)}
+   P.n++;if(good){P.ok++;P.streak++}else P.streak=0;$('pScore').textContent='Правильно: '+P.ok+' из '+P.n;$('pStreak').textContent=P.streak>1?'Подряд: '+P.streak:'';sfx(good);track('phr',good);say(q.en)}
   return}
  if(t.id==='qAll'){S.src='my';if(!Object.keys(MY).length)S.src='all';$('pSrc').value=S.src;return nextQ()}
  if(!w)return;
@@ -813,9 +908,340 @@ $('offBtn').onclick=async()=>{const b=$('offBtn');b.disabled=true;let done=0,fai
  for(const f of DICT_FILES){try{const r=await fetch(f);if(!r.ok)fail++;else await r.arrayBuffer()}catch(e){fail++}done++;b.textContent='Скачано '+done+' из '+DICT_FILES.length}
  b.disabled=false;if(fail){b.textContent='Не всё скачалось — нажми ещё раз';toast('Проверь интернет и попробуй снова')}else{b.hidden=true;$('offTxt').textContent='Готово! Весь словарь сохранён на этом телефоне: поиск работает без интернета.'}};
 
+/* ---------- статистика, серия, цель, значки, ошибки ---------- */
+const C=window.CONTENT||{};
+let ST={log:{},cnt:{},err:{},read:{},dlg:{},level:null,goal:'m10',best:0,run:0,badges:{}};
+try{ST=Object.assign(ST,JSON.parse(localStorage.getItem('eng-st')||'{}'))}catch(e){}
+let RATE=1;try{RATE=+localStorage.getItem('eng-rate')||1}catch(e){}
+const saveST=()=>{try{localStorage.setItem('eng-st',JSON.stringify(ST))}catch(e){}};
+const dayOf=d=>ST.log[d]||(ST.log[d]={a:0,c:0,s:0});
+const GOALS=[['m5','5 минут в день'],['m10','10 минут в день'],['m15','15 минут в день'],['a20','20 ответов в день'],['a50','50 ответов в день']];
+function goalOf(d){const L=ST.log[d]||{a:0,c:0,s:0},g=ST.goal||'m10',n=+g.slice(1);return g[0]==='m'?{cur:Math.floor(L.s/60),max:n,u:'мин'}:{cur:L.a,max:n,u:'ответов'}}
+const goalMet=d=>{const g=goalOf(d);return g.cur>=g.max};
+function dShift(n){const d=new Date();d.setDate(d.getDate()+n);return ymd(d)}
+function streak(){let k=0,i=goalMet(today())?0:-1;while(goalMet(dShift(i))){k++;i--}return k}
+let lastAct=Date.now();addEventListener('pointerdown',()=>{lastAct=Date.now()},{capture:true});
+setInterval(()=>{if(!document.hidden&&Date.now()-lastAct<60000){const before=goalMet(today());dayOf(today()).s+=15;saveST();if(!before&&goalMet(today()))toast('🔥 Цель на сегодня выполнена!');drawStats();if(S.tab==='my')drawProfile()}},15000);
+function track(kind,good,word){
+ const L=dayOf(today()),before=goalMet(today());L.a++;if(good)L.c++;
+ ST.cnt[kind]=(ST.cnt[kind]||0)+(good?1:0);ST.cnt._all=(ST.cnt._all||0)+(good?1:0);
+ ST.run=good?(ST.run||0)+1:0;ST.best=Math.max(ST.best||0,ST.run);
+ if(word&&word.w){const k=key(word.w),e=ST.err[k];
+  if(!good)ST.err[k]={w:word.w,ru:word.ru||'',ipa:word.ipa||'',ex:word.ex||null,n:(e?e.n:0)+2,t:(e?e.t:0)+1};
+  else if(e){e.n=Math.max(0,e.n-1)}}
+ saveST();if(!before&&goalMet(today()))toast('🔥 Цель на сегодня выполнена!');checkBadges();drawStats();
+}
+const BADGES=[
+ ['first','Первый шаг','10 правильных ответов',()=>(ST.cnt._all||0)>=10],
+ ['ans100','Сотня','100 правильных ответов',()=>(ST.cnt._all||0)>=100],
+ ['ans500','Пятьсот','500 правильных ответов',()=>(ST.cnt._all||0)>=500],
+ ['w10','Свой словарик','10 слов в «Моих словах»',()=>Object.keys(MY).length>=10],
+ ['w100','100 слов','100 слов в «Моих словах»',()=>Object.keys(MY).length>=100],
+ ['learn25','Выучено 25','25 хорошо выученных слов',()=>Object.values(MY).filter(m=>(m.b||0)>=4).length>=25],
+ ['s3','3 дня подряд','Выполнять цель 3 дня подряд',()=>streak()>=3],
+ ['s7','7 дней подряд','Выполнять цель 7 дней подряд',()=>streak()>=7],
+ ['s30','30 дней подряд','Выполнять цель 30 дней подряд',()=>streak()>=30],
+ ['th','Мастер th','20 правильных ответов на звуки th',()=>(ST.cnt.th||0)>=20],
+ ['num','Знаток чисел','30 правильных ответов в «Числах»',()=>(ST.cnt.num||0)>=30],
+ ['stress','Ударник','30 правильных ответов в «Ударении»',()=>(ST.cnt.stress||0)>=30],
+ ['flawless','Без ошибок','10 правильных ответов подряд',()=>(ST.best||0)>=10],
+ ['reader','Читатель','Дослушать 3 текста до конца',()=>Object.keys(ST.read||{}).length>=3],
+ ['talk','Собеседник','Пройти все 4 диалога',()=>Object.keys(ST.dlg||{}).length>=4],
+ ['idiom','Знаток идиом','15 правильных ответов в «Идиомах»',()=>(ST.cnt.idiom||0)>=15],
+ ['test','Мой уровень','Пройти тест уровня',()=>!!ST.level]
+];
+function checkBadges(){let n=null;for(const [id,t,,f] of BADGES){if(!ST.badges[id]){try{if(f()){ST.badges[id]=today();n=t}}catch(e){}}}if(n){saveST();toast('🏅 Новый значок: «'+n+'»')}}
+const errList=()=>Object.values(ST.err||{}).filter(e=>e.n>0).sort((a,b)=>b.n-a.n);
+
+/* ---------- профиль ---------- */
+function drawProfile(){
+ const st=streak(),g=goalOf(today()),days=[];for(let i=13;i>=0;i--){const d=dShift(-i);days.push([d,ST.log[d]||{a:0,c:0,s:0}])}
+ const mx=Math.max(10,...days.map(x=>x[1].a));const all=Object.values(ST.log);const tot=all.reduce((s,x)=>s+x.a,0),cor=all.reduce((s,x)=>s+x.c,0);
+ const hard=Object.values(ST.err||{}).filter(e=>e.t>0).sort((a,b)=>b.t-a.t).slice(0,6);
+ const WD=['вс','пн','вт','ср','чт','пт','сб'];
+ $('prof').innerHTML=`
+ <div class="streak"><div class="fire">🔥</div><div><b>${st} ${plural(st,'день','дня','дней')} подряд</b><span>${goalMet(today())?'Цель на сегодня выполнена!':'Сегодня: '+g.cur+' из '+g.max+' '+g.u}</span></div></div>
+ <div class="goalbar"><i style="width:${Math.min(100,Math.round(g.cur/g.max*100))}%"></i></div>
+ <label class="lbl2" for="goalSel">Цель на день</label>
+ <select id="goalSel">${GOALS.map(([k,l])=>`<option value="${k}"${k===ST.goal?' selected':''}>${l}</option>`).join('')}</select>
+ <h2>Статистика</h2>
+ <div class="mhead">
+  <div><b>${(ST.log[today()]||{a:0}).a}</b><span>ответов сегодня</span></div>
+  <div><b>${cor}</b><span>правильных всего</span></div>
+  <div><b>${tot?Math.round(cor/tot*100):0}%</b><span>точность</span></div>
+ </div>
+ <p class="lead" style="margin:0 0 6px">Ответы за 14 дней (всего ${tot})</p>
+ <div class="chart">${days.map(([d,L])=>{const [y,m,dd]=d.split('-').map(Number);const wd=WD[new Date(y,m-1,dd).getDay()];return `<div class="col${goalMet(d)?' met':''}" title="${d}: ${L.a}"><span class="v">${L.a||''}</span><i style="height:${Math.round(L.a/mx*100)}%"></i><span class="d">${wd}</span></div>`}).join('')}</div>
+ ${hard.length?`<h2>Самые трудные слова</h2><div class="links">${hard.map(e=>`<button data-look="${esc(e.w)}"><b>${esc(e.w)}</b><span>${esc(e.ru)} · ошибок: ${e.t}</span></button>`).join('')}</div>`:''}
+ <button class="big sun" id="errGo" style="width:100%;margin-top:14px">Тренировать мои ошибки (${errList().length})</button>
+ <h2>Значки</h2>
+ <div class="badges">${BADGES.map(([id,t,d])=>`<div class="badge${ST.badges[id]?' on':''}"><b>${ST.badges[id]?'🏅':'🔒'} ${esc(t)}</b><span>${esc(d)}</span></div>`).join('')}</div>
+ <h2>Мой уровень</h2>
+ <div class="box">${ST.level?`<p style="margin:0 0 8px">Результат теста: <b>${esc(ST.level.lv)}</b> (${ST.level.sc} из 20), ${esc(fmtDate(ST.level.d))}.</p>`:'<p style="margin:0 0 8px">Пройди короткий тест из 20 вопросов, и приложение подскажет, с каких тем начать.</p>'}<button class="ghost" id="lvGo" style="width:100%">${ST.level?'Пройти тест ещё раз':'Пройти тест уровня'}</button></div>
+ <h2>Настройки</h2>
+ <label class="lbl2" for="rateR">Скорость озвучки: <b id="rateV">${Math.round(RATE*100)}%</b></label>
+ <input type="range" id="rateR" min="0.6" max="1.4" step="0.05" value="${RATE}">
+ <div class="row"><button class="ghost" id="rateT">Послушать пример</button><button class="ghost" id="rateD">Обычная скорость</button></div>
+ <h2>Мои слова</h2>`;
+ $('goalSel').onchange=e=>{ST.goal=e.target.value;saveST();drawProfile();drawStats()};
+ $('errGo').onclick=()=>{S.src='err';drawSrc();$('pSrc').value='err';if(S.pm==='phr')S.pm='listen';drawModes();show('prac');nextQ()};
+ $('lvGo').onclick=()=>openSec('level');
+ const r=$('rateR');r.oninput=()=>{RATE=+r.value;$('rateV').textContent=Math.round(RATE*100)+'%';try{localStorage.setItem('eng-rate',RATE)}catch(e){}};
+ r.onchange=()=>say('This is how fast I speak.');$('rateT').onclick=()=>say('This is how fast I speak.');
+ $('rateD').onclick=()=>{RATE=1;try{localStorage.setItem('eng-rate',1)}catch(e){}drawProfile()};
+}
+function plural(n,a,b,c){n=Math.abs(n)%100;const n1=n%10;if(n>10&&n<20)return c;if(n1>1&&n1<5)return b;if(n1===1)return a;return c}
+
+/* ---------- разделы ---------- */
+const SECS=[
+ ['Произношение',[['pron:pairs','Похожие звуки','ship или sheep? Угадай на слух'],['stress','Ударение','Нажми на ударный слог'],['inton','Интонация','Вопрос или утверждение?'],['weak','Слабые формы','Что прозвучало: can или can\'t?'],['pron:sounds','Звуки','Все звуки с объяснением'],['pron:end','Окончания и ударение','-ed, -s, связная речь']]],
+ ['Чтение',[['texts','Тексты A2–B1','Слушай с подсветкой слов'],['rules','Прочитай по правилам','Угадай, как читается слово'],['pron:read','Правила чтения','Как читаются буквы']]],
+ ['Слух',[['numbers','Числа, даты, время','13 или 30? 15:45? 1998?']]],
+ ['Слова',[['idioms','Идиомы','Piece of cake и другие'],['falsefr','Ложные друзья','Magazine — не магазин!'],['colloc','Make, do, take, have','Make a decision или do?'],['synant','Синонимы и антонимы','big → huge / small'],['families','Словообразование','happy → happiness → happily']]],
+ ['Разговор',[['dialogues','Диалоги-ситуации','Кафе, аэропорт, врач, собеседование'],['smalltalk','Small talk','Погода, выходные, учёба']]],
+ ['Грамматика',[['errors','Исправь ошибку','Найди неправильное слово'],['level','Тест уровня','20 вопросов — узнай свой уровень']]]
+];
+function drawHub(){$('hub').innerHTML=SECS.map(([g,list])=>`<h2>${esc(g)}</h2><div class="cards">${list.map(([id,t,d])=>`<button class="scard" data-sec="${id}"><b>${esc(t)}</b><span>${esc(d)}</span></button>`).join('')}</div>`).join('')}
+$('hub').addEventListener('click',e=>{const b=e.target.closest('[data-sec]');if(b)openSec(b.dataset.sec)});
+$('secBack').onclick=()=>{stopReader();show('hub')};
+function secTitle(id){for(const [,l] of SECS)for(const x of l)if(x[0]===id)return x[1];return 'Тест уровня'}
+function openSec(id){
+ if(id.startsWith('pron:')){S.sub=id.slice(5);drawPsub();show('pron');if(S.sub==='pairs'&&!MP.p)nextPair();return}
+ S.sec=id;$('secTitle').textContent=secTitle(id);const B=$('secBody');B.innerHTML='';show('sec');
+ ({numbers:secNumbers,errors:secErrors,families:secFamilies,synant:secSynant,colloc:secColloc,falsefr:secFalse,idioms:secIdioms,smalltalk:secSmall,dialogues:secDialogs,texts:secTexts,rules:secRules,inton:secInton,weak:secWeak,stress:secStress,level:secLevel}[id]||(()=>{}))(B);
+}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const uniq=a=>a.filter((x,i)=>a.indexOf(x)===i);
+function tabs(B,list,cur,onPick){const d=document.createElement('div');d.className='seg';d.innerHTML=list.map(([k,l])=>`<button data-k="${k}" aria-pressed="${k===cur}">${esc(l)}</button>`).join('');d.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;d.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));onPick(b.dataset.k)};B.append(d);const body=document.createElement('div');B.append(body);return body}
+
+/* универсальная викторина */
+function quiz(el,gen,kind,opt){opt=opt||{};let ok=0,n=0,it=null,done=false;
+ el.innerHTML=`<div class="q"><div class="qq"></div><div class="opts"></div><div class="res"></div><div class="row"><button class="big sun qnext">Дальше</button></div></div><div class="score"><span class="sc">Правильно: 0 из 0</span></div>`;
+ const Q=el.querySelector('.qq'),O=el.querySelector('.opts'),R=el.querySelector('.res');
+ function next(){it=gen();done=false;R.textContent='';R.className='res';
+  Q.innerHTML=it.q+(it.say?`<div class="row" style="justify-content:center"><button class="big qplay" style="background:var(--red);color:#fff;max-width:200px">${PLAY}Послушать</button><button class="ghost qslow" style="max-width:160px">Медленно</button></div>`:'');
+  O.className='opts'+(it.cls?' '+it.cls:'');O.innerHTML=it.o.map((x,i)=>`<button data-i="${i}">${x}</button>`).join('');
+  if(it.say&&it.auto!==false)setTimeout(()=>say(it.say),200)}
+ el.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.classList.contains('qnext'))return next();
+  if(t.classList.contains('qplay'))return say(it.say);
+  if(t.classList.contains('qslow'))return say(it.say,true);
+  if(t.dataset.i!=null&&t.closest('.opts')){if(done)return;done=true;const i=+t.dataset.i,good=i===it.a;n++;if(good)ok++;
+   O.querySelectorAll('button').forEach(b=>{if(+b.dataset.i===it.a)b.classList.add('good');else if(b===t)b.classList.add('bad')});
+   R.className='res '+(good?'good':'bad');R.innerHTML=(good?'Верно! ':'Неверно. ')+(it.ex||'');
+   el.querySelector('.sc').textContent='Правильно: '+ok+' из '+n;track(kind,good,it.word);sfx(good);if(it.sayAfter)setTimeout(()=>say(it.sayAfter),300)}});
+ next();
+}
+function mcq(correct,wrongs,n){const o=uniq([correct,...shuf(uniq(wrongs.filter(w=>w!==correct))).slice(0,(n||4)-1)]);const s=shuf(o);return {o:s.map(esc),a:s.indexOf(correct)}}
+
+/* Числа */
+const ONES='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+function nw(n){if(n<20)return ONES[n];if(n<100)return TENS[n/10|0]+(n%10?'-'+ONES[n%10]:'');if(n<1000)return ONES[n/100|0]+' hundred'+(n%100?' and '+nw(n%100):'');return nw(n/1000|0)+' thousand'+(n%1000?(n%1000<100?' and ':' ')+nw(n%1000):'')}
+function yw(y){if(y>=2000&&y<2010)return 'two thousand'+(y%10?' and '+ONES[y%10]:'');if(y>=2010)return 'twenty '+nw(y%100);const a=y/100|0,b=y%100;return nw(a)+' '+(b===0?'hundred':b<10?'oh '+ONES[b]:nw(b))}
+const ORD={1:'first',2:'second',3:'third',5:'fifth',8:'eighth',9:'ninth',12:'twelfth',20:'twentieth',30:'thirtieth'};
+function ordw(n){if(ORD[n])return ORD[n];if(n>20&&n%10){return TENS[n/10|0]+'-'+ordw(n%10)}return nw(n)+'th'}
+const MON_EN='January February March April May June July August September October November December'.split(' ');
+const MON_RU=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const hm=(h,m)=>h+':'+String(m).padStart(2,'0');
+function genNumber(){const t=pick(['teen','teen','price','time','time','year','year','date','phone']);
+ if(t==='teen'){const k=3+Math.floor(Math.random()*7),teen=10+k,ten=k*10,c=Math.random()<.5?teen:ten;const m=mcq(String(c),[String(teen),String(ten),String(ten+k),String(teen+1),String(ten+10)]);
+  return {...m,q:'<p class="lbl">Какое число прозвучало?</p>',say:nw(c),ex:`Прозвучало <b>${esc(nw(c))}</b>. В -teen (13–19) ударение на конце: thir<b>TEEN</b>, в -ty (30, 40…) — в начале: <b>THIR</b>ty.`,cls:'big4'}}
+ if(t==='price'){const p=2+Math.floor(Math.random()*90),pc=pick([0,20,50,75,99]);const f=(a,b)=>'£'+a+(b?'.'+String(b).padStart(2,'0'):'');const txt=nw(p)+(p===1?' pound':' pounds')+(pc?' '+nw(pc):'');
+  const m=mcq(f(p,pc),[f(pc||p+1,pc?p:0),f(p+1,pc),f(p,pc===50?20:50),f(p>12&&p<20?(p-10)*10:p+10,pc)]);return {...m,q:'<p class="lbl">Сколько это стоит?</p>',say:'It costs '+txt+'.',ex:`Прозвучало: <b>${esc(txt)}</b>. Пенсы часто называют без слова pence: «fifteen pounds fifty».`,cls:'big4'}}
+ if(t==='time'){const h=1+Math.floor(Math.random()*12),m=pick([0,5,10,15,20,25,30,35,40,45,50,55]);const nh=h%12+1;let txt;
+  if(Math.random()<.3){const H=h+12;txt="It's "+nw(H)+(m===0?' hundred':m<10?' oh '+ONES[m]:' '+nw(m))+'.';const mm=mcq(hm(H,m),[hm(H,(m+30)%60),hm(H-1,m),hm(H,m===15?45:15),hm(H+1,m)]);return {...mm,q:'<p class="lbl">Который час? (24-часовой формат)</p>',say:txt,ex:'Прозвучало: <b>'+esc(txt)+'</b>',cls:'big4'}}
+  if(m===0)txt=nw(h)+" o'clock";else if(m===15)txt='a quarter past '+nw(h);else if(m===30)txt='half past '+nw(h);else if(m===45)txt='a quarter to '+nw(nh);else if(m<30)txt=nw(m)+' past '+nw(h);else txt=nw(60-m)+' to '+nw(nh);
+  const mm=mcq(hm(h,m),[hm(h,60-m===60?30:60-m),hm(nh,m),hm(h===1?12:h-1,m),hm(h,(m+30)%60),hm(nh,60-m===60?0:60-m)]);
+  return {...mm,q:'<p class="lbl">Который час?</p>',say:"It's "+txt+'.',ex:`Прозвучало: <b>It's ${esc(txt)}</b>. Past — «после» часа, to — «до» следующего часа.`,cls:'big4'}}
+ if(t==='year'){const y=pick([1900+Math.floor(Math.random()*100),2000+Math.floor(Math.random()*30)]);const sw=y-(y%100)+(y%10)*10+((y%100)/10|0);
+  const m=mcq(String(y),[String(sw),String(y-100),String(y+10),String(y-10),String(y+1)]);return {...m,q:'<p class="lbl">Какой год прозвучал?</p>',say:yw(y),ex:`Прозвучало: <b>${esc(yw(y))}</b>. Годы до 2000 читают парами цифр: 19|98 — nineteen ninety-eight.`,cls:'big4'}}
+ if(t==='date'){const d=1+Math.floor(Math.random()*28),mo=Math.floor(Math.random()*12);const f=(a,b)=>a+' '+MON_RU[b];const txt='the '+ordw(d)+' of '+MON_EN[mo];
+  const m=mcq(f(d,mo),[f(d<10?d+10:d-10,mo),f(d<4?d*10:d,mo===2?3:2),f(d,(mo+1)%12),f(d+1,mo),f(d<10?d+20:d,mo)]);return {...m,q:'<p class="lbl">Какая дата прозвучала?</p>',say:txt,ex:`Прозвучало: <b>${esc(txt)}</b>. Даты читают порядковыми числами: the third, the twenty-first.`,cls:'big4'}}
+ const dg=[];for(let i=0;i<6;i++)dg.push(Math.floor(Math.random()*10));if(Math.random()<.7){const i=Math.floor(Math.random()*5);dg[i+1]=dg[i]}
+ const words=[];for(let i=0;i<dg.length;i++){if(i<dg.length-1&&dg[i]===dg[i+1]){words.push('double '+(dg[i]?ONES[dg[i]]:'oh'));i++}else words.push(dg[i]?ONES[dg[i]]:'oh')}
+ const num=dg.join(''),alt=dg.slice();const j=Math.floor(Math.random()*6);alt[j]=(alt[j]+1)%10;const alt2=dg.slice();const k2=Math.floor(Math.random()*5);[alt2[k2],alt2[k2+1]]=[alt2[k2+1],alt2[k2]];const alt3=dg.slice();alt3[5]=(alt3[5]+5)%10;
+ const m=mcq(num,[alt.join(''),alt2.join(''),alt3.join('')]);return {...m,q:'<p class="lbl">Какой номер телефона прозвучал?</p>',say:words.join(', '),ex:`Прозвучало: <b>${esc(words.join(' '))}</b>. Ноль в номерах часто читают как «oh», две одинаковые цифры — double.`,cls:'big4'}}
+function secNumbers(B){B.innerHTML='<p class="lead">Числа, цены, время, годы, даты и номера телефонов. Слушай и выбирай. Это одна из самых частых трудностей при восприятии речи на слух.</p><div></div>';quiz(B.lastChild,genNumber,'num')}
+
+/* Исправь ошибку */
+function secErrors(B){let order=shuf(C.errors),i=0,ok=0,n=0,done=false;
+ B.innerHTML='<p class="lead">В каждом предложении одна ошибка. Нажми на неправильное слово.</p><div class="q" id="erQ"></div><div class="score"><span id="erS">Правильно: 0 из 0</span></div>';
+ function draw(){const [s,w]=order[i%order.length];done=false;
+  $('erQ').innerHTML=`<div class="toks">${s.split(' ').map((t,k)=>`<button data-k="${k}">${esc(t)}</button>`).join('')}</div><div class="res" id="erR"></div><div class="row"><button class="ghost" id="erPlay">Послушать правильный вариант</button><button class="big sun" id="erNext">Дальше</button></div>`;
+  $('erPlay').hidden=true}
+ $('erQ').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const [s,w,fix,why]=order[i%order.length];
+  if(t.id==='erNext'){i++;return draw()}if(t.id==='erPlay')return say(fix);
+  if(t.dataset.k!=null){if(done)return;done=true;const tok=t.textContent.replace(/[.,?!]/g,'').toLowerCase(),good=tok===w.toLowerCase();n++;if(good)ok++;
+   $('erQ').querySelectorAll('.toks button').forEach(b=>{if(b.textContent.replace(/[.,?!]/g,'').toLowerCase()===w.toLowerCase())b.classList.add('bad2')});if(!good)t.classList.add('miss');
+   const R=$('erR');R.className='res '+(good?'good':'bad');R.innerHTML=(good?'Верно! ':'Ошибка была в слове «'+esc(w)+'». ')+'<br><b class="fix">'+esc(fix)+'</b><br><span style="font-weight:600">'+esc(why)+'</span>';
+   $('erPlay').hidden=false;$('erS').textContent='Правильно: '+ok+' из '+n;track('err',good);sfx(good);setTimeout(()=>say(fix),300)}});
+ draw()}
+
+/* Словообразование */
+function secFamilies(B){const body=tabs(B,[['quiz','Тренировка'],['list','Все семьи слов']],'quiz',k=>k==='quiz'?q():l());
+ function l(){body.innerHTML=C.families.map(([b,fam])=>`<div class="box fam"><h3>${esc(b)}</h3>${fam.map(([w,p,r])=>`<div class="frow"><button class="play" data-say="${esc(w)}" aria-label="Послушать">${PLAY}</button><b>${esc(w)}</b><span class="pos">${esc(p)}</span><span>${esc(r)}</span></div>`).join('')}</div>`).join('')}
+ function q(){const items=C.families.flatMap(([b,fam,qs])=>qs.map(([s,a])=>({b,fam,s,a})));
+  quiz(body,()=>{const it=pick(items);const m=mcq(it.a,it.fam.map(f=>f[0]));const full=it.s.replace('___',it.a);const f=it.fam.find(x=>x[0]===it.a);
+   return {...m,q:`<p class="lbl">Вставь нужное слово (${esc(it.b)})</p><div class="sent">${esc(it.s)}</div>`,ex:`<b>${esc(full)}</b>${f?' — '+esc(f[1])+', '+esc(f[2]):''}`,sayAfter:full}},'fam')}
+ q()}
+
+/* Синонимы и антонимы */
+function secSynant(B){const body=tabs(B,[['quiz','Тренировка'],['list','Список']],'quiz',k=>k==='quiz'?q():l());
+ function l(){body.innerHTML=`<div class="table"><div class="tr th"><span>Слово</span><span>Синоним =</span><span>Антоним ≠</span></div>${C.synant.map(([w,s,a,r])=>`<div class="tr"><span><button class="lnk" data-say="${esc(w)}">${esc(w)}</button><small>${esc(r)}</small></span><span><button class="lnk" data-say="${esc(s)}">${esc(s)}</button></span><span><button class="lnk" data-say="${esc(a)}">${esc(a)}</button></span></div>`).join('')}</div>`}
+ function q(){quiz(body,()=>{const [w,s,a,r]=pick(C.synant),syn=Math.random()<.5,c=syn?s:a;const pool=C.synant.filter(x=>x[0]!==w).flatMap(x=>[x[1],x[2]]);const m=mcq(c,[...pool,syn?a:s]);
+  return {...m,q:`<p class="lbl">${syn?'Синоним (то же значение)':'Антоним (противоположное значение)'}</p><div class="w">${esc(w)}</div><div class="t">${esc(r)}</div>`,ex:`${esc(w)} = <b>${esc(s)}</b>, ${esc(w)} ≠ <b>${esc(a)}</b>`,sayAfter:w+'. '+c}},'syn')}
+ q()}
+
+/* make / do / take / have */
+function secColloc(B){const body=tabs(B,[['quiz','Тренировка'],['list','Список']],'quiz',k=>k==='quiz'?q():l());
+ function l(){body.innerHTML=['make','do','take','have'].map(v=>`<div class="box"><h3>${v}</h3><ul class="exs">${C.colloc.filter(x=>x[1]===v).map(([p,,r])=>{const f=p.replace('___',v);return `<li><button class="play" data-say="${esc(f)}" aria-label="Послушать">${PLAY}</button><div><b>${esc(f)}</b><span>${esc(r)}</span></div></li>`}).join('')}</ul></div>`).join('')}
+ function q(){quiz(body,()=>{const [p,a,r]=pick(C.colloc),o=['make','do','take','have'];const f=p.replace('___',a);
+  return {o,a:o.indexOf(a),q:`<p class="lbl">Какой глагол подходит?</p><div class="w" style="font-size:clamp(28px,8vw,40px)">${esc(p)}</div><div class="t">${esc(r)}</div>`,ex:`<b>${esc(f)}</b> — ${esc(r)}`,sayAfter:f,cls:'big4'}},'coll')}
+ q()}
+
+/* Ложные друзья */
+function secFalse(B){const body=tabs(B,[['list','Список'],['quiz','Тренировка']],'list',k=>k==='quiz'?q():l());
+ function l(){body.innerHTML='<p class="lead">Эти слова похожи на русские, но значат другое.</p>'+C.falsefr.map(([w,t,f,e,er])=>`<div class="box ff"><div class="ffh"><button class="play" data-say="${esc(w)}" aria-label="Послушать">${PLAY}</button><b>${esc(w)}</b></div><p class="yes">= ${esc(t)}</p><p class="no">≠ ${esc(f)}</p>${exList([[e,er]])}</div>`).join('')}
+ function q(){quiz(body,()=>{const [w,t,f]=pick(C.falsefr);const fake=f.split(' — ')[0];const m=mcq(t,[fake,...C.falsefr.filter(x=>x[0]!==w).map(x=>x[1])]);
+  return {...m,q:`<p class="lbl">Что значит это слово?</p><div class="w">${esc(w)}</div>`,ex:`<b>${esc(w)}</b> = ${esc(t)}. А «${esc(f)}».`,sayAfter:w,cls:'small'}},'ff')}
+ l()}
+
+/* Идиомы */
+function secIdioms(B){const body=tabs(B,[['list','Все идиомы'],['quiz','Тренировка']],'list',k=>k==='quiz'?q():l());
+ function l(){body.innerHTML=C.idioms.map(([i,em,m,lit,e,er])=>`<div class="box idi"><div class="pic" aria-hidden="true">${em}</div><div><div class="ffh"><button class="play" data-say="${esc(i)}" aria-label="Послушать">${PLAY}</button><b>${esc(i)}</b></div><p class="yes">${esc(m)}</p><p class="lit">Дословно: ${esc(lit)}</p>${exList([[e,er]])}</div></div>`).join('')}
+ function q(){quiz(body,()=>{const [i,em,m]=pick(C.idioms);const mm=mcq(m,C.idioms.filter(x=>x[0]!==i).map(x=>x[2]));
+  return {...mm,q:`<div class="pic big" aria-hidden="true">${em}</div><div class="sent">${esc(i)}</div><p class="lbl" style="margin-top:8px">Что это значит?</p>`,ex:`<b>${esc(i)}</b> — ${esc(m)}`,sayAfter:i,cls:'small'}},'idiom')}
+ l()}
+
+/* Small talk */
+function secSmall(B){let ti=0;const body=tabs(B,C.smalltalk.map((t,i)=>[String(i),t.t]).concat([['quiz','Тренировка']]),'0',k=>k==='quiz'?q():(ti=+k,l()));
+ function l(){const t=C.smalltalk[ti];body.innerHTML=`<p class="lead">${esc(t.tip)}</p><ul class="chat">${t.l.map(([e,r,w])=>`<li class="${w}"><button class="play" data-say="${esc(e)}" aria-label="Послушать">${PLAY}</button><div><b>${esc(e)}</b><span>${esc(r)}</span></div></li>`).join('')}</ul><button class="ghost" id="stAll" style="width:100%;margin-top:12px">Послушать весь разговор</button>`;
+  $('stAll').onclick=()=>speakSeq(t.l.map(x=>x[0]))}
+ function q(){const pairs=C.smalltalk.flatMap(t=>{const o=[];for(let i=0;i<t.l.length-1;i+=2)o.push([t.l[i],t.l[i+1]]);return o});
+  quiz(body,()=>{const [qq,aa]=pick(pairs);const m=mcq(aa[0],pairs.filter(p=>p[1][0]!==aa[0]).map(p=>p[1][0]),3);
+   return {...m,q:`<p class="lbl">Тебя спрашивают. Выбери подходящий ответ.</p><div class="sent">${esc(qq[0])}</div><span>${esc(qq[1])}</span>`,say:qq[0],ex:`<b>${esc(aa[0])}</b><br>${esc(aa[1])}`,sayAfter:aa[0],cls:'small'}},'talk')}
+ l()}
+function speakSeq(list){let i=0;const go=()=>{if(i>=list.length)return;const u=new SpeechSynthesisUtterance(list[i++]);const v=pickVoice();if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=0.9*RATE;u.onend=()=>setTimeout(go,350);speechSynthesis.speak(u)};try{speechSynthesis.cancel();go()}catch(e){}}
+
+/* Диалоги */
+function secDialogs(B){B.innerHTML='<p class="lead">Собеседник говорит фразу. Выбери подходящий ответ, а потом произнеси его вслух.</p><div class="cards">'+C.dialogues.map(d=>`<button class="scard" data-dl="${d.id}"><b>${d.e} ${esc(d.t)}</b><span>${ST.dlg[d.id]?'✓ пройден':d.steps.length+' шагов'}</span></button>`).join('')+'</div>';
+ B.onclick=e=>{const b=e.target.closest('[data-dl]');if(b)runDialog(B,C.dialogues.find(d=>d.id===b.dataset.dl))}}
+function runDialog(B,d){let i=0,mist=0;B.onclick=null;
+ const draw=()=>{if(i>=d.steps.length){ST.dlg[d.id]=today();saveST();checkBadges();
+   B.innerHTML=`<div class="q"><div class="w">${d.e}</div><p class="sent">Диалог «${esc(d.t)}» пройден!</p><p>${mist?'Ошибок: '+mist+'. Пройди ещё раз, чтобы закрепить.':'Без единой ошибки!'}</p><div class="row"><button class="ghost" id="dlAgain">Ещё раз</button><button class="big sun" id="dlList">К диалогам</button></div></div>`;
+   $('dlAgain').onclick=()=>runDialog(B,d);$('dlList').onclick=()=>secDialogs(B);return}
+  const st=d.steps[i],opts=shuf(st.o);
+  B.innerHTML=`<p class="lead">${d.e} ${esc(d.t)} · шаг ${i+1} из ${d.steps.length}</p>
+  <div class="bubble"><button class="play" id="dlPlay" aria-label="Послушать">${PLAY}</button><div><b>${esc(st.s)}</b><span id="dlRu" hidden>${esc(st.r)}</span><button class="lnk" id="dlTr">Показать перевод</button></div></div>
+  <p class="lbl" style="font-weight:800;margin:14px 2px 8px">Что ты ответишь?</p>
+  <div class="dopts">${opts.map((o,k)=>`<button data-k="${k}"><b>${esc(o[0])}</b><span>${esc(o[1])}</span></button>`).join('')}</div>
+  <div class="res" id="dlRes"></div><div class="heard" id="dlHeard" hidden style="background:var(--soft);color:var(--ink)"></div>
+  <div class="row" id="dlAfter" hidden><button class="big" id="dlSay">${MIC}<span class="sayl">${srOK?'Скажи вслух':'Запиши себя'}</span></button><button class="big sun" id="dlNext">Дальше</button></div>`;
+  $('dlPlay').onclick=()=>say(st.s);$('dlTr').onclick=()=>{$('dlRu').hidden=false;$('dlTr').hidden=true};setTimeout(()=>say(st.s),250);
+  B.querySelector('.dopts').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||b.classList.contains('bad')||!$('dlAfter').hidden)return;const o=opts[+b.dataset.k];
+   if(o[2]){b.classList.add('good');$('dlRes').className='res good';$('dlRes').textContent='Отлично! Теперь скажи это вслух.';$('dlAfter').hidden=false;track('dlg',true);sfx(true);say(o[0]);
+    $('dlSay').onclick=()=>listen(o[0],$('dlHeard'),$('dlSay'));$('dlNext').onclick=()=>{i++;draw()}}
+   else{b.classList.add('bad');mist++;$('dlRes').className='res bad';$('dlRes').textContent=o[3]||'Не подходит. Попробуй другой вариант.';track('dlg',false);sfx(false)}}};
+ draw()}
+
+/* Тексты с подсветкой */
+let RD=null;
+function stopReader(){if(RD){RD.stop=true;try{speechSynthesis.cancel()}catch(e){}RD=null}}
+function secTexts(B){stopReader();B.innerHTML='<p class="lead">Короткие тексты с озвучкой. Слово, которое звучит, подсвечивается. Нажми на любое слово, чтобы увидеть перевод.</p><div class="cards">'+C.texts.map(t=>`<button class="scard" data-tx="${t.id}"><b>${esc(t.t)}</b><span>${esc(t.ru)} · ${t.lv}${ST.read[t.id]?' · ✓ прочитано':''}</span></button>`).join('')+'</div>';
+ B.onclick=e=>{const b=e.target.closest('[data-tx]');if(b)openText(B,C.texts.find(t=>t.id===b.dataset.tx))}}
+function openText(B,t){B.onclick=null;stopReader();
+ B.innerHTML=`<button class="lnk" id="txBack">← Все тексты</button><h2 style="margin-top:8px">${esc(t.t)}</h2><p class="lead">${esc(t.ru)} · уровень ${t.lv}</p>
+ <div class="row"><button class="big sun" id="txPlay">${PLAY}<span>Слушать текст</span></button><button class="ghost" id="txTr" aria-pressed="false">Перевод</button></div>
+ <div class="reader" id="rdr">${t.s.map(([en,ru],i)=>`<p class="sn" data-i="${i}"><button class="play sp" data-i="${i}" aria-label="Послушать предложение">${PLAY}</button><span class="tx"><span class="en">${en.split(/(\s+)/).map(p=>/\S/.test(p)?`<span class="wd">${esc(p)}</span>`:p).join('')}</span><span class="ru" hidden>${esc(ru)}</span></span></p>`).join('')}</div>
+ <div class="sheet" id="wsheet" hidden></div>`;
+ $('txBack').onclick=()=>{stopReader();secTexts(B)};
+ $('txTr').onclick=()=>{const on=$('txTr').getAttribute('aria-pressed')!=='true';$('txTr').setAttribute('aria-pressed',on);B.querySelectorAll('.sn .ru').forEach(x=>x.hidden=!on)};
+ $('txPlay').onclick=()=>{if(RD&&!RD.stop){stopReader();$('txPlay').querySelector('span').textContent='Слушать текст';return}readFrom(t,0,true)};
+ $('rdr').onclick=e=>{const sp=e.target.closest('.sp');if(sp){readFrom(t,+sp.dataset.i,false);return}const w=e.target.closest('.wd');if(w)wordSheet(w.textContent)};
+}
+function readFrom(t,i,cont){stopReader();const me={stop:false};RD=me;if(cont)$('txPlay').querySelector('span').textContent='Стоп';
+ const P=[...document.querySelectorAll('#rdr .sn')];
+ const clear=()=>document.querySelectorAll('#rdr .on, #rdr .cur').forEach(x=>x.classList.remove('on','cur'));
+ const sent=k=>{if(me.stop)return;if(k>=t.s.length){clear();RD=null;ST.read[t.id]=today();saveST();track('text',true);$('txPlay').querySelector('span').textContent='Слушать текст';return}
+  clear();const p=P[k];p.classList.add('cur');p.scrollIntoView({block:'nearest',behavior:'smooth'});
+  const ws=[...p.querySelectorAll('.wd')],text=t.s[k][0];const starts=[];let pos=0;ws.forEach(w=>{const j=text.indexOf(w.textContent,pos);starts.push(j);pos=j+w.textContent.length});
+  const hl=j=>{ws.forEach(w=>w.classList.remove('on'));if(ws[j])ws[j].classList.add('on')};
+  let got=false,timer=null;const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v)u.voice=v;u.lang=v?v.lang:'en-GB';u.rate=0.85*RATE;
+  u.onboundary=e=>{if(e.name&&e.name!=='word')return;got=true;clearInterval(timer);let j=0;while(j+1<starts.length&&starts[j+1]<=e.charIndex)j++;hl(j)};
+  u.onstart=()=>{let j=0;hl(0);timer=setInterval(()=>{if(got||me.stop){clearInterval(timer);return}j++;if(j<ws.length)hl(j)},Math.max(220,340/(RATE*0.85)))};
+  u.onend=()=>{clearInterval(timer);if(me.stop)return;if(cont)setTimeout(()=>sent(k+1),250);else{clear();RD=null}};
+  u.onerror=()=>{clearInterval(timer)};
+  try{speechSynthesis.speak(u)}catch(e){}};
+ try{speechSynthesis.cancel()}catch(e){}sent(i)}
+async function wordSheet(raw){const w=raw.replace(/^[^A-Za-z]+|[^A-Za-z']+$/g,'').replace(/[’']s$/,'');if(!w)return;const sh=$('wsheet');if(!sh)return;
+ sh.hidden=false;sh.innerHTML=`<div class="shin"><b class="sw">${esc(w)}</b><p>Ищу…</p></div>`;say(w);
+ let e=await findEn(w);if(e){const rf=refOf(e);if(rf){const b=await enGet(rf.ref);if(b)e=b}}
+ const b=BUILT[key(w)];const ru=e?firstRu(e):b?b.ru:'',ipa=e?(S.acc==='us'&&e.us?e.us:e.uk):b?b.ipa:'',hw=e?e.w:w;
+ sh.innerHTML=`<div class="shin"><div class="shh"><button class="play" data-say="${esc(hw)}" aria-label="Послушать">${PLAY}</button><div><b class="sw">${esc(hw)}</b> <span class="ipa">${ipa?'['+esc(ipa)+']':''}</span><p>${ru?esc(ru):'Нет во встроенном словаре'}</p></div><button class="del" id="shX" aria-label="Закрыть">×</button></div>
+ <div class="row">${e||b?`<button class="ghost" id="shAdd">${MY[key(hw)]?'✓ В моих словах':'+ В мои слова'}</button><button class="ghost" id="shOpen">Открыть в словаре</button>`:''}</div></div>`;
+ $('shX').onclick=()=>sh.hidden=true;
+ if($('shAdd'))$('shAdd').onclick=()=>{toggleMy(e||b);$('shAdd').textContent=MY[key(hw)]?'✓ В моих словах':'+ В мои слова'};
+ if($('shOpen'))$('shOpen').onclick=()=>{stopReader();lookup(hw)};
+}
+
+/* Прочитай по правилам */
+function secRules(B){B.innerHTML='<p class="lead">Посмотри на слово и выбери правильную транскрипцию. Потом послушай и проверь себя.</p><div></div>';
+ quiz(B.lastChild,()=>{const [w,ipa,rule,wr]=pick(C.rules);const m=mcq('['+ipa+']',wr.map(x=>'['+x+']'),3);
+  return {...m,q:`<p class="lbl">Как читается это слово?</p><div class="w">${esc(w)}</div>`,ex:`<b>${esc(w)}</b> [${esc(ipa)}] — ${esc(rule)}`,sayAfter:w,cls:'ipa-o'}},'rules')}
+
+/* Интонация */
+function secInton(B){const body=tabs(B,[['quiz','Вопрос или утверждение?'],['list','Правила']],'quiz',k=>k==='quiz'?q():l());
+ function l(){body.innerHTML=C.intonation.rules.map(([h,d,ex])=>`<div class="tip"><b style="font-size:17px">${esc(h)}</b><p style="margin:4px 0 8px">${esc(d)}</p><div class="exb">${ex.map(x=>`<button data-say="${esc(x)}"><b>${esc(x)}</b></button>`).join('')}</div></div>`).join('')}
+ function q(){quiz(body,()=>{const pr=pick(C.intonation.pairs),isQ=Math.random()<.5,s=isQ?pr[0]:pr[1];const o=['Вопрос ↗','Утверждение ↘'];
+  return {o,a:isQ?0:1,q:'<p class="lbl">Послушай, куда идёт голос в конце: вверх или вниз?</p>',say:s,ex:`Прозвучало: <b>${esc(s)}</b> — ${isQ?'голос в конце поднимается ↗':'голос в конце опускается ↘'}. Слова одинаковые — разницу даёт только интонация.`,cls:'big4'}},'inton')}
+ B.insertAdjacentHTML('beforeend','<p class="src">Озвучка телефона не всегда делает интонацию яркой. Если разница плохо слышна, начни с раздела «Правила».</p>');
+ q()}
+
+/* Слабые формы */
+function secWeak(B){B.innerHTML='<p class="lead">В быстрой речи короткие слова звучат слабо и сливаются. Послушай и выбери, что прозвучало.</p><div></div>';
+ quiz(B.lastChild,()=>{const [s,opts,why]=pick(C.weak);const sh=shuf(opts);return {o:sh.map(esc),a:sh.indexOf(s),q:'<p class="lbl">Что прозвучало?</p>',say:s,ex:`<b>${esc(s)}</b> ${esc(why)}`,cls:'small'}},'weak')}
+
+/* Ударение */
+function secStress(B){let ok=0,n=0,it=null,done=false;
+ B.innerHTML='<p class="lead">Слово разбито на слоги. Послушай и нажми на слог, который звучит сильнее всего (ударный).</p><div class="q" id="ssQ"></div><div class="score"><span id="ssS">Правильно: 0 из 0</span></div>';
+ const draw=()=>{it=pick(C.stress);done=false;const w=it[0].join('');
+  $('ssQ').innerHTML=`<div class="syl">${it[0].map((s,k)=>`<button data-k="${k}">${esc(s)}</button>`).join('<i>·</i>')}</div><div class="row" style="justify-content:center"><button class="big" id="ssPlay" style="background:var(--red);color:#fff;max-width:200px">${PLAY}Послушать</button><button class="ghost" id="ssSlow" style="max-width:160px">Медленно</button></div><div class="res" id="ssR"></div><div class="row"><button class="big sun" id="ssNext">Дальше</button></div>`;
+  setTimeout(()=>say(w),200)};
+ $('ssQ').onclick=e=>{const t=e.target.closest('button');if(!t)return;const w=it[0].join('');
+  if(t.id==='ssPlay')return say(w);if(t.id==='ssSlow')return say(w,true);if(t.id==='ssNext')return draw();
+  if(t.dataset.k!=null){if(done)return;done=true;const good=+t.dataset.k===it[1];n++;if(good)ok++;
+   $('ssQ').querySelectorAll('.syl button').forEach(b=>{if(+b.dataset.k===it[1])b.classList.add('good');else if(b===t)b.classList.add('bad')});
+   const shown=it[0].map((s,k)=>k===it[1]?'<b>'+esc(s.toUpperCase())+'</b>':esc(s)).join('·');
+   $('ssR').className='res '+(good?'good':'bad');$('ssR').innerHTML=(good?'Верно! ':'Ударение здесь: ')+shown;$('ssS').textContent='Правильно: '+ok+' из '+n;track('stress',good);sfx(good);say(w)}};
+ draw()}
+
+/* Тест уровня */
+const LV_REC={A1:['Темы: «Еда и ресторан», «Распорядок дня», «Семья»','Разделы: «Числа, даты, время», «Звуки», «Правила чтения»'],
+ A2:['Темы: «Транспорт», «Одежда», «Путешествия», «У врача»','Разделы: «Исправь ошибку», «Make, do, take, have», «Диалоги-ситуации»'],
+ B1:['Темы: «Фразовые глаголы», «Связки», «Учёба в университете»','Разделы: «Словообразование», «Идиомы», «Тексты B1», «Ложные друзья»'],
+ B2:['Темы: «Связки», «Фразовые глаголы», «Трудные для чтения»','Разделы: «Идиомы», «Синонимы и антонимы», «Слабые формы», «Интонация»']};
+function secLevel(B){let i=0,ans=[];const Q=C.leveltest;
+ const draw=()=>{if(i>=Q.length)return result();const [q,o,a]=Q[i];const sh=shuf(o.map((x,k)=>[x,k]));
+  B.innerHTML=`<p class="lead">Вопрос ${i+1} из ${Q.length}. Выбери правильный вариант. Ответы покажем в конце.</p><div class="goalbar"><i style="width:${Math.round(i/Q.length*100)}%"></i></div><div class="q" style="margin-top:12px"><div class="sent">${esc(q)}</div><div class="opts small">${sh.map(([x,k])=>`<button data-k="${k}">${esc(x)}</button>`).join('')}</div></div>`;
+  B.querySelector('.opts').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;ans[i]=+b.dataset.k;i++;draw()}};
+ const result=()=>{const by={A1:[0,0],A2:[0,0],B1:[0,0],B2:[0,0]};let sc=0;Q.forEach(([q,o,a,lv],k)=>{by[lv][1]++;if(ans[k]===a){by[lv][0]++;sc++}});
+  const lv=sc<6?'A1':sc<11?'A2':sc<16?'B1':'B2';ST.level={lv,sc,d:today()};saveST();checkBadges();track('level',true);
+  B.innerHTML=`<div class="q"><p class="lbl">Твой примерный уровень</p><div class="w">${lv}</div><p class="sent">${sc} из ${Q.length} правильных</p></div>
+  <div class="box"><h3>По уровням</h3>${Object.entries(by).map(([l,[c,t]])=>`<div class="lvrow"><b>${l}</b><span class="goalbar"><i style="width:${Math.round(c/t*100)}%"></i></span><span>${c}/${t}</span></div>`).join('')}</div>
+  <div class="box"><h3>С чего начать</h3>${LV_REC[lv].map(x=>`<p style="margin:0 0 6px">${esc(x)}</p>`).join('')}</div>
+  <div class="box"><h3>Ошибки</h3>${Q.map(([q,o,a],k)=>ans[k]===a?'':`<p style="margin:0 0 8px">${esc(q.replace('___','<'+o[a]+'>'))}<br><span class="lit">Твой ответ: ${esc(o[ans[k]])}</span></p>`).join('')||'<p style="margin:0">Ошибок нет!</p>'}</div>
+  <p class="src">Это короткий тест на грамматику. Он показывает примерный уровень, а не официальный результат.</p>
+  <div class="row"><button class="ghost" id="lvAgain">Пройти ещё раз</button><button class="big sun" id="lvHub">К разделам</button></div>`;
+  $('lvAgain').onclick=()=>secLevel(B);$('lvHub').onclick=()=>show('hub')};
+ draw()}
+
+$('pronBack').onclick=()=>show('hub');
+
 /* ---------- вкладки ---------- */
-function show(v){S.tab=v;for(const k of['dict','topics','pron','prac','my'])$('v-'+k).hidden=k!==v;
- document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));$('main').scrollTop=0;
+function show(v){if(v!=='sec')stopReader();S.tab=v;for(const k of['dict','topics','pron','prac','my','hub','sec'])$('v-'+k).hidden=k!==v;
+ const nv=v==='pron'||v==='sec'?'hub':v;document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===nv));$('main').scrollTop=0;
+ if(v==='hub')drawHub();if(v==='my')drawProfile();
  if(v==='prac'&&!P.w)nextQ();if(v==='my')drawMy();if(v==='pron'&&!MP.p)nextPair();snap()}
 $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)};
 function paintAcc(){$('accUK').setAttribute('aria-pressed',S.acc==='uk');$('accUS').setAttribute('aria-pressed',S.acc==='us')}
