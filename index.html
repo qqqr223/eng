@@ -402,12 +402,32 @@ let tt;function toast(m,act,fn){$('tMsg').textContent=m;const b=$('tAct');b.hidd
 let voices=[],ctts=null;
 function loadV(){try{voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang))}catch(e){voices=[]}}
 if('speechSynthesis' in window){loadV();try{speechSynthesis.addEventListener('voiceschanged',loadV)}catch(e){}}
-function pickVoice(){const want=S.acc==='uk'?'en-gb':'en-us';const m=voices.filter(v=>v.lang.replace('_','-').toLowerCase()===want);const pool=m.length?m:voices;
+function pickVoice(skip){const want=S.acc==='uk'?'en-gb':'en-us';
+ let pool=voices.filter(v=>!(skip&&skip.has(v.voiceURI))&&!BADV.has(v.voiceURI));if(!pool.length)pool=voices.slice();const m=pool.filter(v=>v.lang.replace('_','-').toLowerCase()===want);if(m.length)pool=m;
+ const local=pool.filter(v=>v.localService!==false);if(local.length)pool=local;
  return pool.find(v=>/premium|enhanced|natural|neural|google/i.test(v.name))||pool.find(v=>/daniel|samantha|serena|kate|ava|arthur|martha|aaron/i.test(v.name))||pool[0]}
+let curU=null,ttsWarm=false,sayN=0,BADV=new Set();try{BADV=new Set(JSON.parse(localStorage.getItem('eng-badv')||'[]'))}catch(e){}
+function warmTTS(){if(ttsWarm||!('speechSynthesis' in window))return;ttsWarm=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+addEventListener('pointerdown',warmTTS,{capture:true});addEventListener('keydown',warmTTS,{capture:true});
+function speakWeb(text,slow,attempt,skip){
+ const my=++sayN;const u=new SpeechSynthesisUtterance(text);curU=u;
+ const v=attempt<2?pickVoice(skip):null;if(v)u.voice=v;u.lang=v?v.lang:(S.acc==='uk'?'en-GB':'en-US');
+ u.rate=slow?0.55:(text.length>20?0.92:0.88);u.volume=1;
+ let started=false;u.onstart=()=>{started=true};
+ u.onerror=e=>{if(my!==sayN||started||(e&&/interrupted|canceled/.test(e.error)))return;retry()};
+ const retry=()=>{if(my!==sayN)return;if(v){BADV.add(v.voiceURI);try{localStorage.setItem('eng-badv',JSON.stringify([...BADV]))}catch(e){}}if(attempt<2){const sk=new Set(skip||[]);if(v)sk.add(v.voiceURI);try{speechSynthesis.cancel()}catch(e){}setTimeout(()=>speakWeb(text,slow,attempt+1,sk),120)}
+  else toast('Нет звука? Выключи беззвучный режим, прибавь громкость и скачай английский голос: Настройки → Универсальный доступ → Устно → Голоса.')};
+ try{speechSynthesis.resume()}catch(e){}
+ speechSynthesis.speak(u);
+ setTimeout(()=>{if(my===sayN&&!started&&!speechSynthesis.speaking)retry()},1500);
+}
 async function say(text,slow){
  if(!text)return;
  if('speechSynthesis' in window&&(voices.length||!ctts)){
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v)u.voice=v;u.lang=v?v.lang:(S.acc==='uk'?'en-GB':'en-US');u.rate=slow?0.55:(text.length>20?0.92:0.88);speechSynthesis.speak(u);return}catch(e){}
+  try{if(!voices.length)loadV();
+   if(speechSynthesis.speaking||speechSynthesis.pending){sayN++;speechSynthesis.cancel();setTimeout(()=>speakWeb(text,slow,0),100)}
+   else speakWeb(text,slow,0);
+   return}catch(e){}
  }
  if(ctts){try{await ctts.speak(text,{language:'en',rate:slow?0.7:1})}catch(e){if(e&&e.code==='rate_limited')toast('Подожди пару секунд и нажми ещё раз')}return}
  toast('Озвучка здесь недоступна. Открой приложение в Safari.');
